@@ -1,0 +1,433 @@
+package rules;
+
+// Klasy faktow, z ktorych korzystaja reguly
+import credit.Client;
+import credit.CreditDecision;
+
+// =====================================================================
+//  BAZA WIEDZY - system ekspertowy oceny zdolnosci kredytowej
+// =====================================================================
+//
+//  Kazda regula ma postac:  JEZELI (when) warunek  TO (then) dzialanie.
+//
+//  Priorytety (salience) - im wieksza liczba, tym wczesniej regula odpala:
+//     100  reguly veto (automatyczne odrzucenie)
+//      50  historia splat          (najwazniejsza cecha klienta)
+//      45  reguly konfliktowe      (laczace kilka cech)
+//      40  poziom zadluzenia
+//      30  dochod
+//      25  bonus za stabilny profil
+//      20  forma zatrudnienia
+//      15  liczba aktywnych kredytow
+//      10  wiek                    (najmniej wazna cecha)
+//    -100  zakonczenie scoringu
+//    -200  decyzja koncowa (progi punktowe)
+//
+//  Progi decyzyjne:
+//     wynik >= 60          -> APPROVED
+//     wynik od 20 do 59    -> MANUAL_REVIEW
+//     wynik <  20          -> REJECTED
+//
+//  Warunek "scoringFinished == false" w regulach punktowych oznacza:
+//  "punkty liczymy tylko do momentu podjecia decyzji".
+//  Warunek "vetoed == false" oznacza: "jesli zadzialalo veto, nie liczymy dalej".
+// =====================================================================
+
+
+// ---------------------------------------------------------------------
+//  ETAP 7: REGULY VETO (najwyzszy priorytet - salience 100)
+//  Odrzucaja klienta niezaleznie od liczby punktow.
+// ---------------------------------------------------------------------
+
+rule "VETO - klient niepelnoletni"
+    salience 100
+    when
+        Client(age < 18)
+        $d : CreditDecision(vetoed == false)
+    then
+        $d.getLog().addInfo("VETO - klient niepelnoletni", "wiek ponizej 18 lat");
+        modify($d) {
+            setVetoed(true),
+            setDecision(CreditDecision.REJECTED),
+            setReason("Regula veto: klient nie ukonczyl 18 lat")
+        }
+end
+
+rule "VETO - ponad 12 opoznien"
+    salience 100
+    when
+        Client(latePayments > 12)
+        $d : CreditDecision(vetoed == false)
+    then
+        $d.getLog().addInfo("VETO - ponad 12 opoznien", "wiecej niz 12 opoznien w splacie");
+        modify($d) {
+            setVetoed(true),
+            setDecision(CreditDecision.REJECTED),
+            setReason("Regula veto: klient ma wiecej niz 12 opoznien w splacie")
+        }
+end
+
+rule "VETO - zadluzenie powyzej 95%"
+    salience 100
+    when
+        Client(debtRatio > 95)
+        $d : CreditDecision(vetoed == false)
+    then
+        $d.getLog().addInfo("VETO - zadluzenie powyzej 95%", "zadluzenie przekracza 95%");
+        modify($d) {
+            setVetoed(true),
+            setDecision(CreditDecision.REJECTED),
+            setReason("Regula veto: zadluzenie klienta przekracza 95%")
+        }
+end
+
+rule "VETO - brak dochodu"
+    salience 100
+    when
+        Client(monthlyIncome <= 0)
+        $d : CreditDecision(vetoed == false)
+    then
+        $d.getLog().addInfo("VETO - brak dochodu", "klient nie ma zadnego dochodu");
+        modify($d) {
+            setVetoed(true),
+            setDecision(CreditDecision.REJECTED),
+            setReason("Regula veto: klient nie posiada dochodu")
+        }
+end
+
+
+// ---------------------------------------------------------------------
+//  HISTORIA SPLAT (salience 50) - najwazniejsza cecha,
+//  bo najlepiej pokazuje, czy klient oddaje pieniadze.
+// ---------------------------------------------------------------------
+
+// To jest REGULA PRZYKLADOWA analizowana w Etapie 2 sprawozdania.
+rule "Brak opoznien w splacie"
+    salience 50
+    when
+        Client(latePayments == 0)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Brak opoznien w splacie", 20, "idealna historia splat");
+end
+
+rule "Pojedyncze opoznienia"
+    salience 50
+    when
+        Client(latePayments >= 1, latePayments <= 2)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Pojedyncze opoznienia", -10, "1-2 opoznienia w splacie");
+end
+
+rule "Czeste opoznienia"
+    salience 50
+    when
+        Client(latePayments >= 3, latePayments <= 6)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Czeste opoznienia", -30, "3-6 opoznien w splacie - podwyzszone ryzyko");
+end
+
+rule "Bardzo liczne opoznienia"
+    salience 50
+    when
+        Client(latePayments >= 7, latePayments <= 12)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Bardzo liczne opoznienia", -50, "7-12 opoznien w splacie - wysokie ryzyko");
+end
+
+
+// ---------------------------------------------------------------------
+//  ETAP 6: REGULY KONFLIKTOWE (salience 45)
+//  Wysoki dochod przemawia ZA kredytem, a opoznienia PRZECIW.
+//  Ta regula ma wyzszy priorytet niz reguly dochodu i "karze" klienta,
+//  ktory mimo wysokich zarobkow nie splaca zobowiazan.
+// ---------------------------------------------------------------------
+
+rule "Konflikt - wysoki dochod ale zla historia splat"
+    salience 45
+    when
+        Client(monthlyIncome >= 10000, latePayments >= 3)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Konflikt - wysoki dochod ale zla historia splat", -20,
+                "wysoki dochod nie rekompensuje czestych opoznien");
+end
+
+rule "Konflikt - niski dochod ale wysokie zadluzenie"
+    salience 45
+    when
+        Client(monthlyIncome < 3000, debtRatio >= 50)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Konflikt - niski dochod ale wysokie zadluzenie", -15,
+                "przy niskim dochodzie wysokie zadluzenie jest szczegolnie grozne");
+end
+
+
+// ---------------------------------------------------------------------
+//  POZIOM ZADLUZENIA (salience 40)
+// ---------------------------------------------------------------------
+
+rule "Niskie zadluzenie"
+    salience 40
+    when
+        Client(debtRatio < 30)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Niskie zadluzenie", 15, "zadluzenie ponizej 30%");
+end
+
+rule "Umiarkowane zadluzenie"
+    salience 40
+    when
+        Client(debtRatio >= 30, debtRatio < 50)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Umiarkowane zadluzenie", -5, "zadluzenie 30-50%");
+end
+
+rule "Wysokie zadluzenie"
+    salience 40
+    when
+        Client(debtRatio >= 50, debtRatio < 70)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Wysokie zadluzenie", -15, "zadluzenie 50-70%");
+end
+
+rule "Bardzo wysokie zadluzenie"
+    salience 40
+    when
+        Client(debtRatio >= 70, debtRatio <= 95)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Bardzo wysokie zadluzenie", -35, "zadluzenie 70-95%");
+end
+
+
+// ---------------------------------------------------------------------
+//  DOCHOD (salience 30)
+// ---------------------------------------------------------------------
+
+rule "Wysoki dochod"
+    salience 30
+    when
+        Client(monthlyIncome >= 10000)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Wysoki dochod", 25, "dochod co najmniej 10 000 zl");
+end
+
+rule "Sredni dochod"
+    salience 30
+    when
+        Client(monthlyIncome >= 5000, monthlyIncome < 10000)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Sredni dochod", 15, "dochod 5 000 - 10 000 zl");
+end
+
+rule "Przecietny dochod"
+    salience 30
+    when
+        Client(monthlyIncome >= 3000, monthlyIncome < 5000)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Przecietny dochod", 5, "dochod 3 000 - 5 000 zl");
+end
+
+rule "Niski dochod"
+    salience 30
+    when
+        Client(monthlyIncome > 0, monthlyIncome < 3000)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Niski dochod", -15, "dochod ponizej 3 000 zl");
+end
+
+
+// ---------------------------------------------------------------------
+//  BONUS ZA STABILNY PROFIL (salience 25)
+// ---------------------------------------------------------------------
+
+rule "Stabilny profil klienta"
+    salience 25
+    when
+        Client(employmentType == "UMOWA_O_PRACE", latePayments == 0, debtRatio < 30)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Stabilny profil klienta", 10,
+                "umowa o prace + brak opoznien + niskie zadluzenie");
+end
+
+
+// ---------------------------------------------------------------------
+//  FORMA ZATRUDNIENIA (salience 20)
+// ---------------------------------------------------------------------
+
+rule "Umowa o prace"
+    salience 20
+    when
+        Client(employmentType == "UMOWA_O_PRACE")
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Umowa o prace", 15, "najbardziej stabilna forma zatrudnienia");
+end
+
+rule "Emerytura"
+    salience 20
+    when
+        Client(employmentType == "EMERYTURA")
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Emerytura", 10, "staly, gwarantowany dochod");
+end
+
+rule "Dzialalnosc gospodarcza"
+    salience 20
+    when
+        Client(employmentType == "DZIALALNOSC")
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Dzialalnosc gospodarcza", 5, "dochod moze sie wahac");
+end
+
+rule "Umowa zlecenie"
+    salience 20
+    when
+        Client(employmentType == "UMOWA_ZLECENIE")
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Umowa zlecenie", -5, "niestabilna forma zatrudnienia");
+end
+
+rule "Bezrobotny"
+    salience 20
+    when
+        Client(employmentType == "BEZROBOTNY")
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Bezrobotny", -30, "brak stalego zatrudnienia");
+end
+
+
+// ---------------------------------------------------------------------
+//  LICZBA AKTYWNYCH KREDYTOW (salience 15)
+// ---------------------------------------------------------------------
+
+rule "Brak innych kredytow"
+    salience 15
+    when
+        Client(activeLoans == 0)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Brak innych kredytow", 10, "klient nie ma innych zobowiazan");
+end
+
+rule "Kilka kredytow"
+    salience 15
+    when
+        Client(activeLoans >= 3, activeLoans <= 4)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Kilka kredytow", -15, "3-4 aktywne kredyty");
+end
+
+rule "Bardzo duzo kredytow"
+    salience 15
+    when
+        Client(activeLoans >= 5)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Bardzo duzo kredytow", -30, "5 lub wiecej aktywnych kredytow");
+end
+
+
+// ---------------------------------------------------------------------
+//  WIEK (salience 10) - najmniej wazna cecha
+// ---------------------------------------------------------------------
+
+rule "Mlody klient"
+    salience 10
+    when
+        Client(age >= 18, age <= 24)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Mlody klient", -5, "wiek 18-24 - krotka historia kredytowa");
+end
+
+rule "Wiek produkcyjny"
+    salience 10
+    when
+        Client(age >= 25, age <= 60)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Wiek produkcyjny", 10, "wiek 25-60 - stabilny okres zawodowy");
+end
+
+rule "Zaawansowany wiek"
+    salience 10
+    when
+        Client(age > 70)
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        $d.addPoints("Zaawansowany wiek", -15, "wiek powyzej 70 lat - ryzyko przy dlugim okresie splaty");
+end
+
+
+// ---------------------------------------------------------------------
+//  ETAP 5: DECYZJA KONCOWA
+//  Najpierw konczymy liczenie punktow (salience -100),
+//  potem jedna z trzech regul progowych wybiera decyzje.
+// ---------------------------------------------------------------------
+
+rule "Zakonczenie scoringu"
+    salience -100
+    when
+        $d : CreditDecision(vetoed == false, scoringFinished == false)
+    then
+        // modify informuje silnik o zmianie - dzieki temu reguly progowe
+        // ponizej "zobacza" koncowy wynik punktowy
+        modify($d) {
+            setScoringFinished(true)
+        }
+end
+
+rule "Decyzja - APPROVED"
+    salience -200
+    when
+        $d : CreditDecision(scoringFinished == true, decision == null, score >= 60)
+    then
+        $d.getLog().addInfo("Decyzja - APPROVED", "wynik " + $d.getScore() + " pkt >= 60 pkt");
+        modify($d) {
+            setDecision(CreditDecision.APPROVED),
+            setReason("Wynik " + $d.getScore() + " pkt osiagnal prog akceptacji (60 pkt)")
+        }
+end
+
+rule "Decyzja - MANUAL_REVIEW"
+    salience -200
+    when
+        $d : CreditDecision(scoringFinished == true, decision == null, score >= 20, score < 60)
+    then
+        $d.getLog().addInfo("Decyzja - MANUAL_REVIEW", "wynik " + $d.getScore() + " pkt w przedziale 20-59 pkt");
+        modify($d) {
+            setDecision(CreditDecision.MANUAL_REVIEW),
+            setReason("Wynik " + $d.getScore() + " pkt jest w strefie niepewnosci (20-59 pkt) - potrzebna ocena analityka")
+        }
+end
+
+rule "Decyzja - REJECTED"
+    salience -200
+    when
+        $d : CreditDecision(scoringFinished == true, decision == null, score < 20)
+    then
+        $d.getLog().addInfo("Decyzja - REJECTED", "wynik " + $d.getScore() + " pkt < 20 pkt");
+        modify($d) {
+            setDecision(CreditDecision.REJECTED),
+            setReason("Wynik " + $d.getScore() + " pkt jest ponizej progu odrzucenia (20 pkt)")
+        }
+end
