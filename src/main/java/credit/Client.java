@@ -1,9 +1,5 @@
 package credit;
 
-/**
- * FAKTY systemu ekspertowego.
- * Klasa przechowuje dane klienta, ktore silnik regul (Drools) analizuje.
- */
 public class Client {
 
     // Dozwolone formy zatrudnienia (zwykle teksty - latwe do porownania w regulach)

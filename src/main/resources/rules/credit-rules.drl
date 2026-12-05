@@ -4,9 +4,6 @@ package rules;
 import credit.Client;
 import credit.CreditDecision;
 
-// =====================================================================
-//  BAZA WIEDZY - system ekspertowy oceny zdolnosci kredytowej
-// =====================================================================
 //
 //  Kazda regula ma postac:  JEZELI (when) warunek  TO (then) dzialanie.
 //

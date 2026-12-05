@@ -3,10 +3,7 @@ package credit;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Program testowy: tworzy klientow, wywoluje DecisionService
- * i wyswietla wynik razem z uzasadnieniem.
- */
+
 public class Main {
 
     public static void main(String[] args) {

@@ -16,10 +16,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
-/**
- * Proste okienko (Swing): wpisujemy dane klienta, klikamy WYLICZ
- * i dostajemy wynik scoringowy oraz decyzje kredytowa.
- */
+
 public class CreditGui {
 
     private DecisionService service = new DecisionService();

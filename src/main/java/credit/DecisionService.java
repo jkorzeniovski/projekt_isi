@@ -9,12 +9,9 @@ import org.kie.api.runtime.KieContainer;
 import org.kie.api.runtime.KieSession;
 
 /**
- * Uruchamia SILNIK WNIOSKUJACY (Drools).
+ * Uruchamia SILNIK WNIOSKUJACY.
  * Odpowiada za: utworzenie sesji, zaladowanie regul,
  * przekazanie obiektow do silnika i wykonanie fireAllRules().
- *
- * Uwaga: w tej klasie NIE MA zadnej logiki biznesowej (zadnych if-else
- * dotyczacych klienta). Cala wiedza ekspercka jest w pliku credit-rules.drl.
  */
 public class DecisionService {
 

@@ -1,11 +1,6 @@
 package credit;
 
-/**
- * WYNIK systemu ekspertowego.
- * Przechowuje: wynik scoringowy, decyzje oraz uzasadnienie.
- * Obiekt jest wstawiany do silnika regul razem z klientem,
- * a reguly zmieniaja jego stan.
- */
+
 public class CreditDecision {
 
     public static final String APPROVED = "APPROVED";
