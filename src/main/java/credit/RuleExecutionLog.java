@@ -20,7 +20,6 @@ public class RuleExecutionLog {
         entries.add("[" + sign + points + " pkt] " + ruleName + " - " + description);
     }
 
-    // Wpis bez punktow (np. regula veto albo regula decyzyjna)
     public void addInfo(String ruleName, String description) {
         entries.add("[  info ] " + ruleName + " - " + description);
     }

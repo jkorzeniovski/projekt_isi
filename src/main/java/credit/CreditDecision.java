@@ -15,7 +15,7 @@ public class CreditDecision {
     private RuleExecutionLog log = new RuleExecutionLog();
 
     /**
-     * Wywolywane przez reguly scoringowe: dodaje (lub odejmuje) punkty
+     * Wywolywane przez reguly scoringowe: dodaje punkty
      * i zapisuje w dzienniku, ktora regula to zrobila.
      */
     public void addPoints(String ruleName, int points, String description) {

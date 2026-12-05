@@ -46,7 +46,6 @@ public class CreditGui {
     }
 
     private void show() {
-        // --- Formularz z danymi klienta ---
         JPanel form = new JPanel(new GridLayout(0, 2, 5, 5));
         form.add(new JLabel("Wiek:"));
         form.add(ageField);
@@ -75,7 +74,7 @@ public class CreditGui {
         decisionLabel.setFont(decisionLabel.getFont().deriveFont(Font.BOLD, 16f));
         scoreLabel.setFont(scoreLabel.getFont().deriveFont(Font.BOLD, 16f));
 
-        // --- Pole z uzasadnieniem (lista uruchomionych regul) ---
+        // uzasadnienie
         rulesArea.setEditable(false);
         rulesArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
 
@@ -88,7 +87,7 @@ public class CreditGui {
         frame.add(main);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.pack();
-        frame.setLocationRelativeTo(null); // okno na srodku ekranu
+        frame.setLocationRelativeTo(null);
         frame.setVisible(true);
     }
 
@@ -99,7 +98,7 @@ public class CreditGui {
         int late;
         double debt;
 
-        // Odczyt liczb z pol tekstowych (przecinek zamieniamy na kropke)
+        // Odczyt liczb z pol tekstowych
         try {
             age = Integer.parseInt(ageField.getText().trim());
             income = Double.parseDouble(incomeField.getText().trim().replace(",", "."));
@@ -116,12 +115,12 @@ public class CreditGui {
         String employment = (String) employmentBox.getSelectedItem();
         Client client = new Client("Klient", age, income, employment, loans, late, debt);
 
-        // Cala ocena odbywa sie w silniku regul (credit-rules.drl)
+        // Cala ocena odbywa sie w silniku (credit-rules.drl)
         CreditDecision decision;
         try {
             decision = service.evaluate(client);
         } catch (Throwable ex) {
-            // Gdy silnik regul zglosi blad, pokazujemy go w oknie (a nie tylko w konsoli)
+            // Gdy silnik regul zglosi blad, pokazujemy go w oknie
             ex.printStackTrace();
             String text = "BLAD SILNIKA REGUL:\n" + ex + "\n";
             Throwable cause = ex.getCause();

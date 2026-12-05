@@ -20,7 +20,7 @@ public class DecisionService {
     public DecisionService() {
         KieServices kieServices = KieServices.Factory.get();
 
-        // 1. Wczytanie konfiguracji (kmodule.xml) i bazy wiedzy (plik .drl) z projektu
+        // 1. Wczytanie konfiguracji
         KieFileSystem files = kieServices.newKieFileSystem();
         files.write("src/main/resources/META-INF/kmodule.xml",
                 kieServices.getResources().newClassPathResource("META-INF/kmodule.xml"));
@@ -29,7 +29,7 @@ public class DecisionService {
 
         // 2. Kompilacja regul.
         //    ExecutableModelProject = kompilator regul dostepny w bibliotece drools-engine.
-        //    Dzieki temu reguly dzialaja zarowno z Mavena, jak i po uruchomieniu z IDE.
+        //    Dzieki temu reguly dzialaja zarowno z Mavena, jak i z IDE.
         KieBuilder builder = kieServices.newKieBuilder(files);
         builder.buildAll(ExecutableModelProject.class);
 
@@ -44,7 +44,7 @@ public class DecisionService {
     public CreditDecision evaluate(Client client) {
         CreditDecision decision = new CreditDecision();
 
-        // 1. Utworzenie sesji (nazwa sesji pochodzi z kmodule.xml)
+        // 1. Utworzenie sesji
         KieSession session = kieContainer.newKieSession("creditKSession");
 
         try {
@@ -55,7 +55,7 @@ public class DecisionService {
             // 3. Wnioskowanie - silnik uruchamia wszystkie pasujace reguly
             session.fireAllRules();
         } finally {
-            // 4. Zamkniecie sesji (zwolnienie pamieci)
+            // 4. Zamkniecie sesji
             session.dispose();
         }
 

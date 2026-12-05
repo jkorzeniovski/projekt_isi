@@ -2,7 +2,6 @@ package credit;
 
 public class Client {
 
-    // Dozwolone formy zatrudnienia (zwykle teksty - latwe do porownania w regulach)
     public static final String UMOWA_O_PRACE = "UMOWA_O_PRACE";
     public static final String DZIALALNOSC = "DZIALALNOSC";
     public static final String UMOWA_ZLECENIE = "UMOWA_ZLECENIE";
@@ -28,7 +27,6 @@ public class Client {
         this.debtRatio = debtRatio;
     }
 
-    // Gettery - Drools korzysta z nich w regulach (np. "age" -> getAge())
 
     public String getName() {
         return name;
